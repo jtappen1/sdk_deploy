@@ -84,7 +84,7 @@ namespace qw {
             if (robot_name_ == RobotName::M20) {
                 namespace fs = std::filesystem;
                 fs::path base = fs::path(__FILE__).parent_path();
-                auto model_path = fs::canonical(base / ".." / ".." / "policy" / "m20_policy.onnx");
+                auto model_path = fs::canonical(base / ".." / ".." / "policy" / "m20_turn0_4999.onnx");
                 m20_policy_ = std::make_shared<M20PolicyRunner>("m20_policy", model_path.string());
             }
 
