@@ -16,6 +16,10 @@
  * the clip active on clip_steps_limit consecutive steps, or tilt above soft_tilt_deg.
  * Hard-stop trigger: tilt above hard_tilt_deg. Stops latch until Reset().
  *
+ * By default the clip and the raw-action stop are OFF (infinite): CommandGuard clamps and
+ * trips on the scaled joint targets against the robot's own limits. Turn them back on with
+ * the SDK_ACTION_CLIP* / SDK_SOFTSTOP_RAW* environment variables.
+ *
  * All limits can be overridden from the environment (see Config::FromEnv), so they can be
  * tuned without rebuilding. Values outside sane ranges are rejected with a warning.
  */
@@ -26,6 +30,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -40,12 +45,15 @@ public:
     static constexpr const char* kGroupEnv[kNumGroups] = {"HIPX", "HIPY", "KNEE", "WHEEL"};
 
     struct Config {
-        // Per group: hip-x, hip-y, knee, wheel. Set from keyboard driving in sim with
-        // m20_policy.onnx and all action limits off (2026-11-19, 40 s: forward/back, sideways,
-        // turns, quick reversals). Observed max |raw|: hip-x 5.73, hip-y 2.27, knee 3.81,
-        // wheel 7.08 (forward + turn). Clip ~1.4x and stop ~1.7x those. Re-measure on hardware.
-        float clip[kNumGroups] = {8.f, 3.5f, 5.5f, 10.f};       // |raw action| bound
-        float raw_limit[kNumGroups] = {10.f, 4.5f, 6.5f, 12.f};  // |raw action| above -> soft stop
+        // Per group: hip-x, hip-y, knee, wheel. Off by default (infinite) so CommandGuard does
+        // all clamping and tripping. Earlier tuned values, from keyboard driving in sim with
+        // m20_policy.onnx (2026-11-19; observed max |raw| hip-x 5.73, hip-y 2.27, knee 3.81,
+        // wheel 7.08): clip 8 / 3.5 / 5.5 / 10, stop 10 / 4.5 / 6.5 / 12. To restore them:
+        //   SDK_ACTION_CLIP_HIPX=8 SDK_ACTION_CLIP_HIPY=3.5 SDK_ACTION_CLIP_KNEE=5.5 SDK_ACTION_CLIP_WHEEL=10
+        //   SDK_SOFTSTOP_RAW_HIPX=10 SDK_SOFTSTOP_RAW_HIPY=4.5 SDK_SOFTSTOP_RAW_KNEE=6.5 SDK_SOFTSTOP_RAW_WHEEL=12
+        static constexpr float kOff = std::numeric_limits<float>::infinity();
+        float clip[kNumGroups] = {kOff, kOff, kOff, kOff};       // |raw action| bound
+        float raw_limit[kNumGroups] = {kOff, kOff, kOff, kOff};  // |raw action| above -> soft stop
         int clip_steps_limit = 10;    // clip active this many steps in a row (0.2 s) -> soft stop
         float soft_tilt_deg = 30.f;   // tilt above this -> soft stop (damping)
         float hard_tilt_deg = 45.f;   // tilt above this -> hard stop (damping, latched)

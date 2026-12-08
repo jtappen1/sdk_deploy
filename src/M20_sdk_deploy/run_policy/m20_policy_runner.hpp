@@ -87,9 +87,9 @@ private:
     int stop_count = 1000;
     std::atomic<PolicyMonitor::Level> stop_level_{PolicyMonitor::kOk};
 
-    // Clips raw policy outputs (before scaling) and decides when to stop the policy
-    // (policy_monitor.hpp). Training used rsl_rl clip_actions = 100 (effectively
-    // unclipped), so these bounds are ours. Limits come from SDK_ACTION_CLIP etc.
+    // Decides when to stop the policy (policy_monitor.hpp). Action clipping is off by
+    // default, as in training (rsl_rl clip_actions = 100); CommandGuard clamps the joint
+    // targets. SDK_ACTION_CLIP etc. turn the monitor's clip back on.
     PolicyMonitor monitor_{PolicyMonitor::Config::FromEnv()};
 
 public:
@@ -183,11 +183,14 @@ public:
         monitor_.Reset();
         stop_level_.store(PolicyMonitor::kOk);
         const auto& c = monitor_.config();
-        std::printf("[M20PolicyRunner] action clip / soft stop at |raw|: hipx %.1f/%.1f hipy %.1f/%.1f "
-                    "knee %.1f/%.1f wheel %.1f/%.1f; soft stop also: %d clipped steps in a row, tilt > %.0f deg; "
+        auto lim = [](float v) { return std::isfinite(v) ? std::to_string(v).substr(0, 5) : std::string("off"); };
+        std::printf("[M20PolicyRunner] action clip / soft stop at |raw|: hipx %s/%s hipy %s/%s "
+                    "knee %s/%s wheel %s/%s; soft stop also: %d clipped steps in a row, tilt > %.0f deg; "
                     "hard stop: tilt > %.0f deg\n",
-                    c.clip[0], c.raw_limit[0], c.clip[1], c.raw_limit[1], c.clip[2], c.raw_limit[2],
-                    c.clip[3], c.raw_limit[3], c.clip_steps_limit, c.soft_tilt_deg, c.hard_tilt_deg);
+                    lim(c.clip[0]).c_str(), lim(c.raw_limit[0]).c_str(), lim(c.clip[1]).c_str(),
+                    lim(c.raw_limit[1]).c_str(), lim(c.clip[2]).c_str(), lim(c.raw_limit[2]).c_str(),
+                    lim(c.clip[3]).c_str(), lim(c.raw_limit[3]).c_str(), c.clip_steps_limit, c.soft_tilt_deg,
+                    c.hard_tilt_deg);
         std::fflush(stdout);
     }
 

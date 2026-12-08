@@ -127,20 +127,24 @@ void TestEnvOverrides() {
 }
 
 void TestDefaultsPassMeasuredDriving() {
-    std::printf("default limits: measured driving peaks pass, divergence-like hip-y stops\n");
+    std::printf("default limits: clip and raw stop are off, large actions pass unchanged\n");
     M m(M::Config{});
     VecXf a = Action(0.f);
     a(3) = 5.73f;   // fr_hipx, max seen when turning
     a(4) = 2.27f;   // fr_hipy
     a(8) = 3.81f;   // hl_knee
     a(12) = 7.08f;  // fl_wheel, forward + turn
+    a(10) = -50.f;  // far beyond anything a sane policy outputs: CommandGuard's job now
     VecXf orig = a;
-    EXPECT(m.CheckAndClip(a) == M::kOk);
-    EXPECT(a.isApprox(orig));  // nothing clipped
-    VecXf b = Action(0.f);
-    b(10) = 5.2f;   // hr_hipy above its 4.5 stop, though hip-x would allow it
-    EXPECT(m.CheckAndClip(b) == M::kSoftStop);
-    EXPECT(m.reason().find("joint 10") != std::string::npos);
+    for (int k = 0; k < 50; ++k) {
+        VecXf step = a;
+        EXPECT(m.CheckAndClip(step) == M::kOk);
+        EXPECT(step.isApprox(orig));
+    }
+    EXPECT(m.clipped_steps() == 0);
+    VecXf n = Action(0.f);
+    n(0) = NAN;     // non-finite still soft-stops
+    EXPECT(m.CheckAndClip(n) == M::kSoftStop);
 }
 
 void TestGroupMapping() {
